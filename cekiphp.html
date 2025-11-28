@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cek IP HP Real</title>
+    <style>
+        /* === SEMUA CSS DI SINI === */
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Arial', sans-serif; }
+        body { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); min-height: 100vh; padding: 20px; display: flex; justify-content: center; align-items: center; }
+        .container { background: white; padding: 25px; border-radius: 20px; box-shadow: 0 15px 35px rgba(0,0,0,0.1); text-align: center; max-width: 400px; width: 100%; }
+        h1 { color: #333; margin-bottom: 10px; font-size: 22px; }
+        .subtitle { color: #666; margin-bottom: 20px; font-size: 14px; }
+        .ip-display { background: #f8f9fa; padding: 20px; border-radius: 15px; border: 2px solid #667eea; margin: 15px 0; }
+        .ip-address { font-size: 24px; font-weight: bold; color: #667eea; font-family: 'Courier New', monospace; margin: 10px 0; word-break: break-all; }
+        .status-indicator { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 8px; }
+        .connected { background: #28a745; }
+        .disconnected { background: #dc3545; }
+        .connecting { background: #ffc107; }
+        .network-info { background: #e7f3ff; border: 1px solid #b3d9ff; border-radius: 10px; padding: 15px; margin: 15px 0; text-align: left; font-size: 12px; }
+        .info-item { margin: 5px 0; display: flex; justify-content: space-between; }
+        .ads-container { background: #fff3cd; border: 2px solid #ffeaa7; border-radius: 10px; padding: 15px; margin: 15px 0; text-align: center; }
+        .ads-title { color: #856404; font-size: 12px; margin-bottom: 8px; font-weight: bold; }
+        .ads-content { color: #333; font-size: 14px; margin: 10px 0; }
+        .ads-link { display: inline-block; background: #ff6b6b; color: white; padding: 8px 20px; border-radius: 15px; text-decoration: none; font-size: 12px; margin: 5px; }
+        .history { margin-top: 15px; text-align: left; }
+        .history-item { background: #e9ecef; padding: 8px 12px; margin: 5px 0; border-radius: 8px; font-size: 11px; font-family: 'Courier New', monospace; display: flex; justify-content: space-between; }
+        .timestamp { color: #666; font-size: 10px; }
+        .notification { position: fixed; top: 20px; left: 50%; transform: translateX(-50%); background: #333; color: white; padding: 10px 20px; border-radius: 25px; font-size: 14px; z-index: 1000; opacity: 0; transition: opacity 0.3s; }
+        .show { opacity: 1; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🌐 Cek IP HP Real</h1>
+        <p class="subtitle">Auto detect perubahan network & IP address</p>
+        
+        <div class="ip-display">
+            <div>
+                <span class="status-indicator connected" id="statusIndicator"></span>
+                <span id="connectionStatus">Connected</span>
+            </div>
+            <div class="ip-address" id="ipAddress">Mendeteksi IP...</div>
+            <div style="font-size: 11px; color: #666;" id="networkType">Mendeteksi jaringan...</div>
+        </div>
+        
+        <div class="network-info">
+            <div class="info-item">
+                <span>Provider:</span>
+                <span id="carrier">Unknown</span>
+            </div>
+            <div class="info-item">
+                <span>Tipe Jaringan:</span>
+                <span id="connectionType">Checking...</span>
+            </div>
+            <div class="info-item">
+                <span>Terakhir Update:</span>
+                <span id="lastUpdate">-</span>
+            </div>
+        </div>
+
+        <!-- Iklan 1 -->
+        <div class="ads-container">
+            <div class="ads-title">🎮 SPONSOR</div>
+            <div class="ads-content">Game Mobile Legends! Top Up Diamond Murah</div>
+            <a href="#" class="ads-link" onclick="showAdAlert('Mobile Legends')">BELI DIAMOND</a>
+            <a href="#" class="ads-link" onclick="showAdAlert('Top Up Info')">LIHAT PROMO</a>
+        </div>
+        
+        <!-- Iklan 2 -->
+        <div class="ads-container">
+            <div class="ads-title">💳 PROMO TERBATAS</div>
+            <div class="ads-content">Saldo E-Wallet Rp 50.000 hanya Rp 5.000!</div>
+            <a href="#" class="ads-link" onclick="showAdAlert('E-Wallet Promo')">CLAIM SEKARANG</a>
+        </div>
+
+        <div class="history">
+            <strong>Riwayat Perubahan Network:</strong>
+            <div id="networkHistory">
+                <div class="history-item">
+                    <span>Aplikasi dimulai</span>
+                    <span class="timestamp">Just now</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="notification" id="notification">
+        Network status changed!
+    </div>
+
+    <script>
+        // === SEMUA JAVASCRIPT DI SINI ===
+        let ipHistory = [];
+        
+        // Function buat get IP real dari external API
+        async function getRealIP() {
+            try {
+                const response = await fetch('https://api.ipify.org?format=json');
+                const data = await response.json();
+                return data.ip;
+            } catch (error) {
+                try {
+                    const response = await fetch('https://api64.ipify.org?format=json');
+                    const data = await response.json();
+                    return data.ip;
+                } catch (fallbackError) {
+                    return 'Tidak terdeteksi';
+                }
+            }
+        }
+        
+        // Function buat update display
+        async function updateNetworkInfo() {
+            const ipElement = document.getElementById('ipAddress');
+            const statusElement = document.getElementById('connectionStatus');
+            const indicatorElement = document.getElementById('statusIndicator');
+            const networkTypeElement = document.getElementById('networkType');
+            const connectionTypeElement = document.getElementById('connectionType');
+            const lastUpdateElement = document.getElementById('lastUpdate');
+            
+            // Set status connecting
+            statusElement.textContent = "Mendeteksi...";
+            indicatorElement.className = 'status-indicator connecting';
+            ipElement.textContent = "Mendeteksi IP...";
+            
+            try {
+                if (!navigator.onLine) {
+                    throw new Error('Offline mode');
+                }
+                
+                const realIP = await getRealIP();
+                ipElement.textContent = realIP;
+                statusElement.textContent = "Connected";
+                indicatorElement.className = 'status-indicator connected';
+                
+                const connection = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+                if (connection) {
+                    networkTypeElement.textContent = `${connection.effectiveType} • ${connection.downlink} Mbps`;
+                    connectionTypeElement.textContent = connection.effectiveType.toUpperCase();
+                } else {
+                    networkTypeElement.textContent = 'Online';
+                    connectionTypeElement.textContent = 'UNKNOWN';
+                }
+                
+                addToNetworkHistory(`IP Changed: ${realIP}`, 'ip-change');
+                showNotification('IP address updated!');
+                
+            } catch (error) {
+                ipElement.textContent = 'Tidak terdeteksi (Offline)';
+                statusElement.textContent = "Disconnected";
+                indicatorElement.className = 'status-indicator disconnected';
+                networkTypeElement.textContent = 'Mode pesawat aktif';
+                connectionTypeElement.textContent = 'OFFLINE';
+                
+                addToNetworkHistory('Mode pesawat aktif', 'airplane-mode');
+                showNotification('Mode pesawat aktif!');
+            }
+            
+            lastUpdateElement.textContent = new Date().toLocaleTimeString();
+        }
+        
+        // Function buat nambah riwayat
+        function addToNetworkHistory(message, type) {
+            const historyElement = document.getElementById('networkHistory');
+            const historyItem = document.createElement('div');
+            historyItem.className = 'history-item';
+            
+            const timestamp = new Date().toLocaleTimeString();
+            historyItem.innerHTML = `
+                <span>${message}</span>
+                <span class="timestamp">${timestamp}</span>
+            `;
+            
+            if (type === 'airplane-mode') {
+                historyItem.style.background = '#f8d7da';
+            } else if (type === 'ip-change') {
+                historyItem.style.background = '#d1ecf1';
+            }
+            
+            historyElement.insertBefore(historyItem, historyElement.firstChild);
+            
+            if (historyElement.children.length > 6) {
+                historyElement.removeChild(historyElement.lastChild);
+            }
+        }
+        
+        // Function buat show notification
+        function showNotification(message) {
+            const notification = document.getElementById('notification');
+            notification.textContent = message;
+            notification.classList.add('show');
+            
+            setTimeout(() => {
+                notification.classList.remove('show');
+            }, 3000);
+        }
+        
+        // Function buat alert iklan
+        function showAdAlert(product) {
+            alert(`🎉 Promo ${product}! \nSegera hubungi admin untuk info lebih lanjut!`);
+        }
+        
+        // Event listeners buat detect network changes
+        window.addEventListener('online', () => {
+            updateNetworkInfo();
+            showNotification('Koneksi kembali!');
+        });
+        
+        window.addEventListener('offline', () => {
+            updateNetworkInfo();
+            showNotification('Mode pesawat aktif!');
+        });
+        
+        // Periodic check
+        setInterval(() => {
+            updateNetworkInfo();
+        }, 10000);
+        
+        if ('connection' in navigator) {
+            navigator.connection.addEventListener('change', updateNetworkInfo);
+        }
+        
+        // Initialize
+        updateNetworkInfo();
+        
+        // Interstitial ad setelah 10 detik
+        setTimeout(() => {
+            const adHTML = `
+                <div style="position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.9); display:flex; justify-content:center; align-items:center; z-index:1000;">
+                    <div style="background:white; padding:25px; border-radius:20px; text-align:center; max-width:320px; width:90%;">
+                        <h3 style="color:#d63031;">🛑 IKLAN</h3>
+                        <p style="margin:15px 0;">Download aplikasi penghasil uang!</p>
+                        <div style="background:#ffeaa7; height:100px; border-radius:10px; margin:10px 0; display:flex; align-items:center; justify-content:center; color:#000; font-weight:bold;">DOWNLOAD NOW</div>
+                        <div style="margin:15px 0;">
+                            <button onclick="this.parentElement.parentElement.parentElement.remove()" style="background:#dc3545; color:white; border:none; padding:12px 25px; border-radius:10px; margin:5px; cursor:pointer; width:45%;">Tutup</button>
+                            <button onclick="alert('📱 Terima kasih! Aplikasi sedang didownload...'); this.parentElement.parentElement.parentElement.remove();" style="background:#28a745; color:white; border:none; padding:12px 25px; border-radius:10px; margin:5px; cursor:pointer; width:45%;">Download</button>
+                        </div>
+                    </div>
+                </div>
+            `;
+            
+            const adElement = document.createElement('div');
+            adElement.innerHTML = adHTML;
+            document.body.appendChild(adElement);
+        }, 10000);
+    </script>
+</body>
+</html>

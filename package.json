@@ -1,0 +1,8 @@
+{
+  "name": "cekiphp",
+  "version": "1.0.0",
+  "description": "Cek IP HP App",
+  "scripts": {
+    "build": "echo 'Building...'"
+  }
+}
